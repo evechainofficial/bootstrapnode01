@@ -1,0 +1,52 @@
+{
+  "node_id": "nod_92d7c2aa2ca893cd6c624bb2",
+  "node_metadata": {
+    "created_at_ms": 1796949391891,
+    "derived_id": "nod_92d7c2aa2ca893cd6c624bb2",
+    "key_role": "node",
+    "key_version": 1,
+    "pubkey_fingerprint": "dc0ce4f9c4830b9d2aa9463499441325fb5895e00e03deacadb813431966a5d5",
+    "public_key_hex": "0e0c9af61b5ad858dfea8108bfeaa62b82401063647408dbd843c9eedec52bf5",
+    "rotated_at_ms": null,
+    "rotation_history": [
+      {
+        "new_derived_id": "nod_92d7c2aa2ca893cd6c624bb2",
+        "new_public_key_hex": "0e0c9af61b5ad858dfea8108bfeaa62b82401063647408dbd843c9eedec52bf5",
+        "previous_derived_id": null,
+        "previous_public_key_hex": null,
+        "reason": "initial_generation",
+        "rotated_at_ms": 1796949391891,
+        "version": 1
+      }
+    ],
+    "storage_mode": "encrypted-envelope-v1"
+  },
+  "operator_id": "jude-ibor",
+  "operator_signature": "92a0e8a08d21b496adc6229404c7da5706b60d98033d4abd43e4ef6d46572ba6371e0142727b868222581219f6d0ee5de487837c632633977bfabed50f493f0c",
+  "peer_id": "12D3KooWAmD2PdhKw1Qz293isv8hSQ9BMv3Ho5SkJygHvkBcrShA",
+  "public_metadata_version": 1,
+  "signer_id": "signer_ff6162ac2693c473",
+  "signer_metadata": {
+    "created_at_ms": 1796949392338,
+    "derived_id": "wlt_974b40532f39adc9944bc1a6",
+    "key_role": "signer",
+    "key_version": 1,
+    "pubkey_fingerprint": "1e8ed21a858362f2a33b39b729e79b3e4138782f1f76f39d26158d439a72a4a4",
+    "public_key_hex": "ff6162ac2693c473c77bcb2a81abd85e6160634373dd347f74500db83cc28dbf",
+    "rotated_at_ms": null,
+    "rotation_history": [
+      {
+        "new_derived_id": "wlt_974b40532f39adc9944bc1a6",
+        "new_public_key_hex": "ff6162ac2693c473c77bcb2a81abd85e6160634373dd347f74500db83cc28dbf",
+        "previous_derived_id": null,
+        "previous_public_key_hex": null,
+        "reason": "initial_generation",
+        "rotated_at_ms": 1796949392338,
+        "version": 1
+      }
+    ],
+    "storage_mode": "encrypted-envelope-v1"
+  },
+  "storage_security_mode": "node:encrypted-envelope-v1;signer:encrypted-envelope-v1",
+  "weight": 100
+}

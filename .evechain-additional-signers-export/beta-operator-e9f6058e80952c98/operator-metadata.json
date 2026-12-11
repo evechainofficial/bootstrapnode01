@@ -1,0 +1,52 @@
+{
+  "node_id": "nod_d847679e1532b52a4ecf0f89",
+  "node_metadata": {
+    "created_at_ms": 1796950609626,
+    "derived_id": "nod_d847679e1532b52a4ecf0f89",
+    "key_role": "node",
+    "key_version": 1,
+    "pubkey_fingerprint": "6c68df5d8146d9b70049984acea0ac6ad4344a9e8b682cda57c4166ad6b9f5ca",
+    "public_key_hex": "1935f84e18f443e8158d9875c4ddcfb85aabbe01e995c77e5091ce2213dadcf2",
+    "rotated_at_ms": null,
+    "rotation_history": [
+      {
+        "new_derived_id": "nod_d847679e1532b52a4ecf0f89",
+        "new_public_key_hex": "1935f84e18f443e8158d9875c4ddcfb85aabbe01e995c77e5091ce2213dadcf2",
+        "previous_derived_id": null,
+        "previous_public_key_hex": null,
+        "reason": "initial_generation",
+        "rotated_at_ms": 1796950609626,
+        "version": 1
+      }
+    ],
+    "storage_mode": "encrypted-envelope-v1"
+  },
+  "operator_id": "beta-operator-e9f6058e80952c98",
+  "operator_signature": "3d2db1c9cc5a3605f8b07d2ceaf33a0cce4e5635be459120c270bf7fe3562c990503c0661c7ca9581b5b5d52a7840e392d3e0eab5270fe6e4a1b94e78c31b007",
+  "peer_id": "12D3KooWBWn6KaBHkffSAHWDjZbxFFEcCqAYyQBNcdA7Kd1BmHF7",
+  "public_metadata_version": 1,
+  "signer_id": "signer_b79bacaa1de497d2",
+  "signer_metadata": {
+    "created_at_ms": 1796950609761,
+    "derived_id": "wlt_166620e036826db5574167ed",
+    "key_role": "signer",
+    "key_version": 1,
+    "pubkey_fingerprint": "1a63fadef2e709b529a4547a1a7acec3ff670a54874756107e27228b809570e9",
+    "public_key_hex": "b79bacaa1de497d2ce6ec145c58485cb3571f4c92ed2bb1fed25b2bb7cb11d60",
+    "rotated_at_ms": null,
+    "rotation_history": [
+      {
+        "new_derived_id": "wlt_166620e036826db5574167ed",
+        "new_public_key_hex": "b79bacaa1de497d2ce6ec145c58485cb3571f4c92ed2bb1fed25b2bb7cb11d60",
+        "previous_derived_id": null,
+        "previous_public_key_hex": null,
+        "reason": "initial_generation",
+        "rotated_at_ms": 1796950609761,
+        "version": 1
+      }
+    ],
+    "storage_mode": "encrypted-envelope-v1"
+  },
+  "storage_security_mode": "node:encrypted-envelope-v1;signer:encrypted-envelope-v1",
+  "weight": 100
+}
