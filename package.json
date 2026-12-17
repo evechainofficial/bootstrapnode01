@@ -1,0 +1,16 @@
+{
+  "name": "@roqqu975/bootstrapnode01",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec",
+    "verify-beta": "node scripts/verify-beta.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0"
+  }
+}

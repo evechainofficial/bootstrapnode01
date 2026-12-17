@@ -1,0 +1,42 @@
+name: Beta operator audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run focused tests
+        run: npm test
+      - name: Verify the canonical Beta genesis and operator registry
+        run: |
+          report="$RUNNER_TEMP/beta-signer-audit.json"
+          npm run verify-beta -- \
+            --audit-output "$report" \
+            --readiness-output "$RUNNER_TEMP/beta-readiness.json"
+          cmp "$report" networks/beta/signer-audit.json
+      - name: Verify the published Beta manifest when present
+        run: |
+          manifest=networks/beta/network-manifest.json
+          if git ls-files --error-unmatch "$manifest" >/dev/null 2>&1; then
+            npm run verify-beta -- --manifest-file "$manifest"
+          else
+            echo "::notice::No quorum-signed Beta manifest is published; Beta launch remains pending."
+          fi
