@@ -110,28 +110,29 @@ test("runtime drain policy mismatch prevents network readiness", async () => {
     fetchImpl: healthyFetch({ wrongDrain: true })
   });
 
-  test("unsafe or duplicate RPC URLs prevent infrastructure readiness", async () => {
-    const unsafe = await launchVerification({
-      EVECHAIN_BETA_RPC_URLS:
-        "http://rpc-a.evechain.org,https://rpc-b.evechain.org"
-    }, {
-      fetchImpl: healthyFetch()
-    });
-    assert.equal(unsafe.rpc_healthy, false);
-    assert.equal(unsafe.infrastructure_provisioned, false);
-
-    const duplicate = await launchVerification({
-      EVECHAIN_BETA_RPC_URLS:
-        "https://rpc-a.evechain.org,https://rpc-a.evechain.org"
-    }, {
-      fetchImpl: healthyFetch()
-    });
-    assert.equal(duplicate.rpc_healthy, false);
-    assert.equal(duplicate.infrastructure_provisioned, false);
-  });
   assert.equal(report.rpc_healthy, true);
   assert.equal(report.runtime_drain_policy_verified, false);
   assert.equal(report.network_status, "NOT ACTIVE");
+});
+
+test("unsafe or duplicate RPC URLs prevent infrastructure readiness", async () => {
+  const unsafe = await launchVerification({
+    EVECHAIN_BETA_RPC_URLS:
+      "http://rpc-a.evechain.org,https://rpc-b.evechain.org"
+  }, {
+    fetchImpl: healthyFetch()
+  });
+  assert.equal(unsafe.rpc_healthy, false);
+  assert.equal(unsafe.infrastructure_provisioned, false);
+
+  const duplicate = await launchVerification({
+    EVECHAIN_BETA_RPC_URLS:
+      "https://rpc-a.evechain.org,https://rpc-a.evechain.org"
+  }, {
+    fetchImpl: healthyFetch()
+  });
+  assert.equal(duplicate.rpc_healthy, false);
+  assert.equal(duplicate.infrastructure_provisioned, false);
 });
 
 test("missing consensus progress prevents network readiness", async () => {
