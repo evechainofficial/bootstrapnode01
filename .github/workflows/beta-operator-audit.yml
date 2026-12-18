@@ -1,0 +1,71 @@
+name: Beta operator audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run focused tests
+        run: npm test
+      - name: Check launch verifier and signer startup script syntax
+        run: |
+          node --check scripts/launch-verification.mjs
+          bash -n scripts/verify-canonical-beta-signers.sh
+      - name: Verify the working repository is not active
+        run: npm run launch-check -- --require-not-active
+      - name: Reject committed private key material
+        run: |
+          if git ls-files | grep -E '(private-keys\.zip|signer-passphrase\.txt)$'; then
+            echo "::error::Private key archive or passphrase is tracked."
+            exit 1
+          fi
+          if git grep -n -I -E '(BEGIN (RSA|OPENSSH|EC|PRIVATE)|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]+)' -- ':!*.zip'; then
+            echo "::error::Secret-like material is tracked."
+            exit 1
+          fi
+      - name: Verify the canonical Beta genesis and operator registry
+        run: |
+          report="$RUNNER_TEMP/beta-signer-audit.json"
+          npm run verify-beta -- \
+            --audit-output "$report" \
+            --readiness-output "$RUNNER_TEMP/beta-readiness.json"
+          cmp "$report" networks/beta/signer-audit.json
+      - name: Verify the published Beta manifest when present
+        env:
+          EVECHAIN_BETA_MANIFEST_HASH: ${{ vars.EVECHAIN_BETA_MANIFEST_HASH }}
+          EVECHAIN_BETA_MANIFEST_SEQUENCE: ${{ vars.EVECHAIN_BETA_MANIFEST_SEQUENCE }}
+          EVECHAIN_BETA_MANIFEST_PREVIOUS_HASH: ${{ vars.EVECHAIN_BETA_MANIFEST_PREVIOUS_HASH }}
+        run: |
+          manifest=networks/beta/network-manifest.json
+          if git ls-files --error-unmatch "$manifest" >/dev/null 2>&1; then
+            npm run verify-beta -- \
+              --manifest-file "$manifest" \
+              --manifest-hash "$EVECHAIN_BETA_MANIFEST_HASH" \
+              --manifest-sequence "$EVECHAIN_BETA_MANIFEST_SEQUENCE" \
+              --manifest-previous-hash "$EVECHAIN_BETA_MANIFEST_PREVIOUS_HASH"
+          elif git log --all --format=%H -- "$manifest" | grep -q .; then
+            echo "::error::A previously published signed Beta manifest was removed."
+            exit 1
+          else
+            echo "::notice::No quorum-signed Beta manifest is published; Beta launch remains pending."
+          fi
