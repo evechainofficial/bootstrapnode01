@@ -114,6 +114,10 @@ test("rejects altered identity, signer-set hash, expiry and sequence pins", asyn
   wrongGenesis.manifest.genesis_commitment = "0".repeat(64);
   await assertVerificationCode(verifyDocument(wrongGenesis), "MANIFEST_TRUST_IDENTITY_MISMATCH");
 
+  const wrongNetwork = makeSignedManifestFixture();
+  wrongNetwork.manifest.network_id = "another-network";
+  await assertVerificationCode(verifyDocument(wrongNetwork), "MANIFEST_TRUST_IDENTITY_MISMATCH");
+
   const wrongSignerSet = makeSignedManifestFixture();
   wrongSignerSet.manifest.signer_set_hash = "0".repeat(64);
   await assertVerificationCode(verifyDocument(wrongSignerSet), "MANIFEST_TRUST_IDENTITY_MISMATCH");
@@ -126,6 +130,10 @@ test("rejects altered identity, signer-set hash, expiry and sequence pins", asyn
   wrongEpoch.manifest.signer_epoch = 2;
   await assertVerificationCode(verifyDocument(wrongEpoch), "MANIFEST_TRUST_IDENTITY_MISMATCH");
 
+  const wrongQuorum = makeSignedManifestFixture();
+  wrongQuorum.manifest.quorum_threshold_bps = 6666;
+  await assertVerificationCode(verifyDocument(wrongQuorum), "MANIFEST_TRUST_IDENTITY_MISMATCH");
+
   const expired = makeSignedManifestFixture();
   expired.manifest.expires_at_ms = expired.nowMs;
   await assertVerificationCode(verifyDocument(expired), "MANIFEST_SEQUENCE_OR_EXPIRY_INVALID");
@@ -135,9 +143,28 @@ test("rejects altered identity, signer-set hash, expiry and sequence pins", asyn
     verifyDocument(wrongSequence, { sequence: "2" }),
     "MANIFEST_SEQUENCE_OR_EXPIRY_INVALID"
   );
+
+  const rollback = makeSignedManifestFixture({ sequence: 2 });
+  await assertVerificationCode(
+    verifyDocument(rollback, { sequence: "1" }),
+    "MANIFEST_SEQUENCE_OR_EXPIRY_INVALID"
+  );
+
+  const sequenceGap = makeSignedManifestFixture({ sequence: 3 });
+  await assertVerificationCode(
+    verifyDocument(sequenceGap, { sequence: "2" }),
+    "MANIFEST_SEQUENCE_OR_EXPIRY_INVALID"
+  );
 });
 
 test("rejects previous-manifest linkage, RPC URLs, duplicate providers and bootstrap peers", async () => {
+  const sequenceOnePrevious = makeSignedManifestFixture();
+  sequenceOnePrevious.manifest.previous_manifest_hash = "a".repeat(64);
+  await assertVerificationCode(
+    verifyDocument(sequenceOnePrevious),
+    "MANIFEST_PREVIOUS_HASH_MISMATCH"
+  );
+
   const previous = makeSignedManifestFixture({ sequence: 2 });
   await assertVerificationCode(
     verifyDocument(previous, { previousManifestHash: "b".repeat(64) }),
@@ -181,6 +208,33 @@ test("rejects previous-manifest linkage, RPC URLs, duplicate providers and boots
   await assertVerificationCode(
     verifyDocument(duplicateBootstrapIdentity),
     "MANIFEST_BOOTSTRAP_PEER_INVALID"
+  );
+
+  const malformedEndpoint = makeSignedManifestFixture();
+  malformedEndpoint.manifest.rpc_endpoints[0] = {
+    url: "https://rpc-a.evechain.org",
+    operator_id: "provider-a"
+  };
+  await assertVerificationCode(
+    verifyDocument(malformedEndpoint),
+    "MANIFEST_RPC_SHAPE_INVALID"
+  );
+
+  const malformedSignature = makeSignedManifestFixture();
+  malformedSignature.manifest.signatures[0] = {
+    signer_id: malformedSignature.manifest.signatures[0].signer_id
+  };
+  await assertVerificationCode(
+    verifyDocument(malformedSignature),
+    "MANIFEST_SIGNATURE_SHAPE_INVALID"
+  );
+});
+
+test("rejects a manifest whose pinned BLAKE3 hash does not match", async () => {
+  const fixture = makeSignedManifestFixture();
+  await assertVerificationCode(
+    verifyDocument(fixture, { hash: "0".repeat(64) }),
+    "MANIFEST_HASH_MISMATCH"
   );
 });
 

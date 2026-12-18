@@ -33,10 +33,18 @@ jobs:
             --readiness-output "$RUNNER_TEMP/beta-readiness.json"
           cmp "$report" networks/beta/signer-audit.json
       - name: Verify the published Beta manifest when present
+        env:
+          EVECHAIN_BETA_MANIFEST_HASH: ${{ vars.EVECHAIN_BETA_MANIFEST_HASH }}
+          EVECHAIN_BETA_MANIFEST_SEQUENCE: ${{ vars.EVECHAIN_BETA_MANIFEST_SEQUENCE }}
+          EVECHAIN_BETA_MANIFEST_PREVIOUS_HASH: ${{ vars.EVECHAIN_BETA_MANIFEST_PREVIOUS_HASH }}
         run: |
           manifest=networks/beta/network-manifest.json
           if git ls-files --error-unmatch "$manifest" >/dev/null 2>&1; then
-            npm run verify-beta -- --manifest-file "$manifest"
+            npm run verify-beta -- \
+              --manifest-file "$manifest" \
+              --manifest-hash "$EVECHAIN_BETA_MANIFEST_HASH" \
+              --manifest-sequence "$EVECHAIN_BETA_MANIFEST_SEQUENCE" \
+              --manifest-previous-hash "$EVECHAIN_BETA_MANIFEST_PREVIOUS_HASH"
           else
             echo "::notice::No quorum-signed Beta manifest is published; Beta launch remains pending."
           fi

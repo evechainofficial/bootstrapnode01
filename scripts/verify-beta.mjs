@@ -218,6 +218,9 @@ export async function auditBetaOperatorRegistry(
     }
     metadataByOperator.set(record.operator_id, record);
   }
+  if (metadataByOperator.size !== records.length) {
+    throw new Error("public metadata operator count does not match the signer registry");
+  }
 
   const signerIds = new Set();
   const signerPublicKeys = new Set();
@@ -256,6 +259,7 @@ export async function auditBetaOperatorRegistry(
         signer_id: metadata.signer_id,
         node_public_key_hex: metadata.node_public_key_hex,
         signer_public_key_hex: metadata.signer_public_key_hex,
+        operator_signature: metadata.operator_signature,
         weight: metadata.weight
       }) === JSON.stringify({
         operator_id: operatorId,
@@ -264,6 +268,7 @@ export async function auditBetaOperatorRegistry(
         signer_id: signerId,
         node_public_key_hex: nodePublicKey,
         signer_public_key_hex: signerPublicKey,
+        operator_signature: operatorSignature,
         weight
       });
     if (!metadataMatches) {
@@ -333,7 +338,12 @@ function parseArgs(argv) {
   const args = {};
   for (let index = 0; index < argv.length; index += 1) {
     if (!argv[index].startsWith("--")) continue;
-    args[argv[index].slice(2)] = argv[index + 1];
+    const key = argv[index].slice(2);
+    const value = argv[index + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new Error(`missing value for --${key}`);
+    }
+    args[key] = value;
     index += 1;
   }
   return args;
@@ -351,12 +361,20 @@ export async function main(argv = process.argv.slice(2)) {
   const manifestPath = args["manifest-file"];
   let manifestVerification = null;
   if (manifestPath) {
+    for (const key of [
+      "manifest-hash",
+      "manifest-sequence",
+      "manifest-previous-hash"
+    ]) {
+      if (!Object.hasOwn(args, key)) {
+        throw new Error(`missing independent manifest pin: --${key}`);
+      }
+    }
     const manifest = readJson(resolve(manifestPath));
-    const manifestHash = blake3Hex(canonicalJsonBytes(manifest));
     manifestVerification = await verifyNetworkManifestDocument(manifest, {
-      hash: manifestHash,
-      sequence: manifest.sequence,
-      previousManifestHash: manifest.previous_manifest_hash
+      hash: args["manifest-hash"],
+      sequence: args["manifest-sequence"],
+      previousManifestHash: args["manifest-previous-hash"]
     }, {
       nowMs: Date.now(),
       identity: {
