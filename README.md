@@ -15,6 +15,7 @@ claims require evidence outside this repository.
 npm ci
 npm test
 npm run verify-beta
+npm run launch-check -- --require-not-active
 ```
 
 The verifier checks the canonical genesis commitment, drain policy, quorum,
@@ -25,3 +26,20 @@ peer identities, and the committed signer audit. It verifies a published
 Beta launch remains pending until a quorum-signed manifest is published,
 independent RPC provider health and synchronization are verified, and
 independent operator custody and infrastructure are evidenced.
+
+## Launch verification
+
+`npm run launch-check` reports each launch condition separately and fails
+closed. It does not mark a condition complete merely because configuration
+exists. The current repository status is `NOT ACTIVE`.
+
+The launch verifier requires actual RPC endpoints for infrastructure,
+synchronization, runtime drain policy and consensus checks. It additionally
+requires external signer and independence evidence files.
+
+## Core adoption
+
+See [Evechain Core adoption handoff](docs/EVECHAIN_CORE_ADOPTION_HANDOFF.md)
+for the architecture mapping, exact Core integration points, deployment
+instructions, security requirements, migration/rollback guidance and
+outstanding maintainer decisions.

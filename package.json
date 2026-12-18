@@ -8,7 +8,11 @@
   },
   "scripts": {
     "test": "node --test --test-reporter=spec",
-    "verify-beta": "node scripts/verify-beta.mjs"
+    "verify-beta": "node scripts/verify-beta.mjs",
+    "launch-check": "node scripts/launch-verification.mjs",
+    "verify-signers": "bash scripts/verify-canonical-beta-signers.sh",
+    "verify-core-runtime": "bash scripts/verify-core-runtime.sh",
+    "verify-canonical-drain": "bash scripts/verify-canonical-drain-policy.sh"
   },
   "dependencies": {
     "@noble/hashes": "1.8.0"
