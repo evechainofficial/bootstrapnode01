@@ -1,1 +1,6 @@
 node_modules/
+private-keys.zip
+signer-passphrase.txt
+signer-key.json
+node-identity.json
+key-passphrase

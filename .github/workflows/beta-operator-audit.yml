@@ -30,13 +30,17 @@ jobs:
       - name: Check launch verifier and signer startup script syntax
         run: |
           node --check scripts/launch-verification.mjs
+          node --check lib/beta-launch-evidence.mjs
           bash -n scripts/verify-canonical-beta-signers.sh
+          bash -n scripts/verify-core-source.sh
+          bash -n scripts/verify-core-runtime.sh
+          bash -n scripts/verify-canonical-drain-policy.sh
       - name: Verify the working repository is not active
         run: npm run launch-check -- --require-not-active
       - name: Reject committed private key material
         run: |
-          if git ls-files | grep -E '(private-keys\.zip|signer-passphrase\.txt)$'; then
-            echo "::error::Private key archive or passphrase is tracked."
+          if git ls-files | grep -E '(^|/)(private-keys\.zip|signer-passphrase\.txt|signer-key\.json|node-identity\.json|key-passphrase)$'; then
+            echo "::error::Private key archive, identity, or passphrase is tracked."
             exit 1
           fi
           if git grep -n -I -E '(BEGIN (RSA|OPENSSH|EC|PRIVATE)|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]+)' -- ':!*.zip'; then

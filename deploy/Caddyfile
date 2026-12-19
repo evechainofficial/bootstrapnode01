@@ -1,7 +1,7 @@
 {$RPC_DOMAIN} {
     encode zstd gzip
 
-    reverse_proxy rpc-1:8080 rpc-2:8080 {
+    reverse_proxy 127.0.0.1:{$EVECHAIN_API_HOST_PORT} {
         lb_policy least_conn
         health_uri /readyz
         health_interval 10s

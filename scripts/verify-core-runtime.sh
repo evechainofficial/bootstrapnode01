@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-CORE_DIR="${EVECHAIN_CORE_DIR:-/workspaces/core}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CORE_DIR="${EVECHAIN_CORE_DIR:-}"
 export CARGO_INCREMENTAL=0
 CARGO_BIN="${CARGO_BIN:-}"
 if [[ -z "$CARGO_BIN" ]]; then
@@ -19,7 +20,9 @@ if [[ ! -f "$CORE_DIR/Cargo.toml" ]]; then
   exit 1
 fi
 
+bash "$ROOT/scripts/verify-core-source.sh" "$CORE_DIR"
 cd "$CORE_DIR"
+"$CARGO_BIN" build --locked --release -p evechain-node -p evechain-cli
 "$CARGO_BIN" test --locked -p evechain-core --test drain_and_wallet_policy
 "$CARGO_BIN" test --locked -p evechain-consensus
 "$CARGO_BIN" test --locked -p evechain-storage

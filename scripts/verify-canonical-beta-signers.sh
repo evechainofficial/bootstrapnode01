@@ -3,13 +3,18 @@ set -Eeuo pipefail
 umask 077
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CORE_DIR="${EVECHAIN_CORE_DIR:-/workspaces/core}"
-NODE_BIN="${EVECHAIN_NODE_BIN:-}"
+CORE_DIR="${EVECHAIN_CORE_DIR:-}"
+NODE_BIN=""
 CARGO_BIN="${CARGO_BIN:-}"
 GENESIS_FILE="${EVECHAIN_BETA_GENESIS_FILE:-$ROOT/networks/beta/genesis.json}"
-OPERATORS_FILE="${EVECHAIN_BETA_OPERATORS_FILE:-$ROOT/networks/beta/genesis.operators.json}"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
+
+if [[ -z "$CORE_DIR" || ! -f "$CORE_DIR/Cargo.toml" ]]; then
+  echo "EVECHAIN_CORE_DIR must point to the official pinned Core checkout" >&2
+  exit 1
+fi
+bash "$ROOT/scripts/verify-core-source.sh" "$CORE_DIR"
 
 if [[ -z "$NODE_BIN" ]]; then
   if [[ -x "$CORE_DIR/target/debug/evechain-node" ]]; then
@@ -78,10 +83,9 @@ PY
 cd "$ROOT"
 npm run verify-beta >/dev/null
 "$NODE_BIN" verify-genesis --genesis-file "$GENESIS_FILE" >/dev/null
-"$NODE_BIN" audit-beta-operators \
-  --genesis-file "$GENESIS_FILE" \
-  --operators-file "$OPERATORS_FILE" >/dev/null
 
+# These fabricated endpoints are confined to this temporary local smoke test.
+# They are never exported, published, or consumed by production launch checks.
 python3 - "$TEMP_DIR" "$GENESIS_FILE" <<'PY'
 import json, pathlib, sys
 temp, genesis_path = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
@@ -105,19 +109,19 @@ peers = [
     f"/dns4/seed-{index}.ci.evechain.org/tcp/{9000 + index}/p2p/{item['peer_id']}"
     for index, item in enumerate(mapping, start=1)
 ]
-(temp / "rpc-endpoints.json").write_text(json.dumps(rpc, indent=2) + "\n", encoding="utf-8")
-(temp / "bootstrap-peers.json").write_text(json.dumps(peers, indent=2) + "\n", encoding="utf-8")
+(temp / "test-rpc-endpoints.json").write_text(json.dumps(rpc, indent=2) + "\n", encoding="utf-8")
+(temp / "test-bootstrap-peers.json").write_text(json.dumps(peers, indent=2) + "\n", encoding="utf-8")
 PY
 
-MANIFEST="$TEMP_DIR/network-manifest.json"
+TEST_MANIFEST="$TEMP_DIR/test-only-network-manifest.json"
 "$NODE_BIN" create-manifest \
   --genesis-file "$GENESIS_FILE" \
-  --rpc-endpoints-file "$TEMP_DIR/rpc-endpoints.json" \
-  --bootstrap-peers-file "$TEMP_DIR/bootstrap-peers.json" \
+  --rpc-endpoints-file "$TEMP_DIR/test-rpc-endpoints.json" \
+  --bootstrap-peers-file "$TEMP_DIR/test-bootstrap-peers.json" \
   --sequence 1 \
   --validity-seconds 3600 \
-  --output "$MANIFEST" >/dev/null
-cp "$MANIFEST" "$TEMP_DIR/duplicate-manifest.json"
+  --output "$TEST_MANIFEST" >/dev/null
+cp "$TEST_MANIFEST" "$TEMP_DIR/duplicate-test-manifest.json"
 
 for index in 1 2 3 4; do
   signer_id="$(python3 - "$TEMP_DIR/signer-map.json" "$index" <<'PY'
@@ -129,7 +133,7 @@ PY
   signer_dir="$TEMP_DIR/signer-$index"
   EVECHAIN_KEY_PASSPHRASE_FILE="$signer_dir/key-passphrase" \
     "$NODE_BIN" sign-manifest \
-      --manifest-file "$MANIFEST" \
+      --manifest-file "$TEST_MANIFEST" \
       --genesis-file "$GENESIS_FILE" \
       --signer-key "$signer_dir/signer-key.json" \
       --signer-id "$signer_id" >/dev/null
@@ -137,9 +141,9 @@ done
 
 "$NODE_BIN" verify-manifest \
   --genesis-file "$GENESIS_FILE" \
-  --manifest-file "$MANIFEST" >"$TEMP_DIR/manifest-verification.json"
+  --manifest-file "$TEST_MANIFEST" >"$TEMP_DIR/manifest-verification.json"
 
-python3 - "$TEMP_DIR/manifest-verification.json" "$MANIFEST" <<'PY'
+python3 - "$TEMP_DIR/manifest-verification.json" "$TEST_MANIFEST" <<'PY'
 import json, sys
 report = json.load(open(sys.argv[1], encoding="utf-8"))
 manifest = json.load(open(sys.argv[2], encoding="utf-8"))
@@ -152,7 +156,7 @@ assert report.get("valid_signatures") == 4
 assert len(manifest.get("signatures", [])) == 4
 PY
 
-python3 - "$MANIFEST" "$TEMP_DIR/tampered-manifest.json" <<'PY'
+python3 - "$TEST_MANIFEST" "$TEMP_DIR/tampered-manifest.json" <<'PY'
 import json, sys
 source, dest = sys.argv[1:]
 manifest = json.load(open(source, encoding="utf-8"))
@@ -173,13 +177,13 @@ PY
 )"
 EVECHAIN_KEY_PASSPHRASE_FILE="$TEMP_DIR/signer-1/key-passphrase" \
   "$NODE_BIN" sign-manifest \
-    --manifest-file "$TEMP_DIR/duplicate-manifest.json" \
+    --manifest-file "$TEMP_DIR/duplicate-test-manifest.json" \
     --genesis-file "$GENESIS_FILE" \
     --signer-key "$TEMP_DIR/signer-1/signer-key.json" \
     --signer-id "$first_signer_id" >/dev/null
 if EVECHAIN_KEY_PASSPHRASE_FILE="$TEMP_DIR/signer-1/key-passphrase" \
   "$NODE_BIN" sign-manifest \
-    --manifest-file "$TEMP_DIR/duplicate-manifest.json" \
+    --manifest-file "$TEMP_DIR/duplicate-test-manifest.json" \
     --genesis-file "$GENESIS_FILE" \
     --signer-key "$TEMP_DIR/signer-1/signer-key.json" \
     --signer-id "$first_signer_id" >/dev/null 2>&1; then
@@ -202,7 +206,7 @@ for index in 1 2 3 4; do
     EVECHAIN_NODE_KIND=SIGNER_NODE \
     EVECHAIN_ENABLE_SIGNER=true \
     EVECHAIN_GENESIS_FILE="$GENESIS_FILE" \
-    EVECHAIN_NETWORK_MANIFEST_FILE="$MANIFEST" \
+    EVECHAIN_NETWORK_MANIFEST_FILE="$TEST_MANIFEST" \
     EVECHAIN_NODE_IDENTITY="$signer_dir/node-identity.json" \
     EVECHAIN_SIGNER_KEY_PATH="$signer_dir/signer-key.json" \
     EVECHAIN_KEY_PASSPHRASE_FILE="$signer_dir/key-passphrase" \
@@ -218,39 +222,4 @@ for index in 1 2 3 4; do
   grep -q "shutting down node loop" "$log"
 done
 
-python3 - "$TEMP_DIR" "${EVECHAIN_SIGNER_EVIDENCE_OUTPUT:-}" <<'PY'
-import json, pathlib, sys
-temp, output = pathlib.Path(sys.argv[1]), sys.argv[2]
-mapping = json.loads((temp / "signer-map.json").read_text(encoding="utf-8"))
-report = {
-    "status": "LOCAL_SIGNER_STARTUP_VERIFIED",
-    "test_manifest_only": True,
-    "private_key_availability": True,
-    "manifest_quorum_verified": True,
-    "manifest_signature_count": 4,
-    "signer_process_startup": 4,
-    "valid_message_signing": True,
-    "invalid_message_rejection": True,
-    "duplicate_signer_rejection": True,
-    "peer_connectivity": False,
-    "consensus_operational": False,
-    "independent_operation": False,
-    "signers": [
-        {
-            "signer_id": item["signer_id"],
-            "private_key_available": True,
-            "process_started": True,
-            "peer_connected": False,
-            "valid_message_signed": True,
-            "invalid_message_rejected": True,
-            "quorum_participation": True
-        }
-        for item in mapping
-    ]
-}
-text = json.dumps(report, indent=2) + "\n"
-if output:
-    pathlib.Path(output).write_text(text, encoding="utf-8")
-else:
-    print(text, end="")
-PY
+printf 'LOCAL_SIGNER_PROCESS_STARTUP_AND_SHUTDOWN_VERIFIED count=4 scope=process-only\n'

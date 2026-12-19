@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { launchVerification } from "../scripts/launch-verification.mjs";
 import { CANONICAL_DRAIN_POLICY } from "../scripts/launch-verification.mjs";
 
@@ -9,6 +12,8 @@ function response(body) {
     headers: { "content-type": "application/json" }
   });
 }
+
+const publicLookup = async () => [{ address: "1.1.1.1", family: 4 }];
 
 function healthyFetch({ wrongDrain = false, noConsensus = false, height = 10 } = {}) {
   return async input => {
@@ -22,6 +27,10 @@ function healthyFetch({ wrongDrain = false, noConsensus = false, height = 10 } =
       quorum_threshold_bps: 6667,
       signer_count: 4,
       height,
+      node_id: "rpc-node",
+      peer_id: "12D3KooWFYyUtRTbWjUfBbvXRXSgtEep2siEyiAfVoqgkY1To9vt",
+      bootstrap_peers: [],
+      state_root: "a".repeat(64),
       drain_policy: wrongDrain
         ? { ...CANONICAL_DRAIN_POLICY, different_spaces: { status: "CONFIGURED_BPS", bps: 31 } }
         : CANONICAL_DRAIN_POLICY
@@ -88,8 +97,17 @@ function healthyFetch({ wrongDrain = false, noConsensus = false, height = 10 } =
         proposals_committed: noConsensus ? 0 : 1
       });
     }
+    if (url.pathname === "/v1/consensus/certificates") {
+      return response({ count: 0, certificates: [] });
+    }
     if (url.pathname === "/v1/explorer/network") {
-      return response({ drain_policy: base.drain_policy });
+      return response({
+        drain_policy: base.drain_policy,
+        network_info: base,
+        status: { ...base },
+        certificates: [],
+        peers: { connected_p2p_peers: [] }
+      });
     }
     return new Response("not found", { status: 404 });
   };
@@ -107,10 +125,11 @@ test("runtime drain policy mismatch prevents network readiness", async () => {
   const report = await launchVerification({
     EVECHAIN_BETA_RPC_URLS: "https://rpc-a.evechain.org,https://rpc-b.evechain.org"
   }, {
-    fetchImpl: healthyFetch({ wrongDrain: true })
+    fetchImpl: healthyFetch({ wrongDrain: true }),
+    lookupImpl: publicLookup
   });
 
-  assert.equal(report.rpc_healthy, true);
+  assert.equal(report.rpc_healthy, false);
   assert.equal(report.runtime_drain_policy_verified, false);
   assert.equal(report.network_status, "NOT ACTIVE");
 });
@@ -120,7 +139,8 @@ test("unsafe or duplicate RPC URLs prevent infrastructure readiness", async () =
     EVECHAIN_BETA_RPC_URLS:
       "http://rpc-a.evechain.org,https://rpc-b.evechain.org"
   }, {
-    fetchImpl: healthyFetch()
+    fetchImpl: healthyFetch(),
+    lookupImpl: publicLookup
   });
   assert.equal(unsafe.rpc_healthy, false);
   assert.equal(unsafe.infrastructure_provisioned, false);
@@ -129,7 +149,8 @@ test("unsafe or duplicate RPC URLs prevent infrastructure readiness", async () =
     EVECHAIN_BETA_RPC_URLS:
       "https://rpc-a.evechain.org,https://rpc-a.evechain.org"
   }, {
-    fetchImpl: healthyFetch()
+    fetchImpl: healthyFetch(),
+    lookupImpl: publicLookup
   });
   assert.equal(duplicate.rpc_healthy, false);
   assert.equal(duplicate.infrastructure_provisioned, false);
@@ -139,9 +160,56 @@ test("missing consensus progress prevents network readiness", async () => {
   const report = await launchVerification({
     EVECHAIN_BETA_RPC_URLS: "https://rpc-a.evechain.org,https://rpc-b.evechain.org"
   }, {
-    fetchImpl: healthyFetch({ noConsensus: true })
+    fetchImpl: healthyFetch({ noConsensus: true }),
+    lookupImpl: publicLookup
   });
-  assert.equal(report.rpc_healthy, true);
+  assert.equal(report.rpc_healthy, false);
   assert.equal(report.consensus_operational, false);
   assert.equal(report.network_status, "NOT ACTIVE");
+});
+
+test("manual signer, independence, and activation booleans are not launch evidence", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "evechain-launch-evidence-"));
+  try {
+    const signerEvidence = join(directory, "signers.json");
+    const independenceEvidence = join(directory, "independence.json");
+    writeFileSync(signerEvidence, JSON.stringify({
+      signers: Array.from({ length: 4 }, (_, index) => ({
+        signer_id: `signer_${index}`,
+        private_key_available: true,
+        process_started: true,
+        peer_connected: true,
+        valid_message_signed: true,
+        invalid_message_rejected: true,
+        quorum_participation: true
+      }))
+    }));
+    writeFileSync(independenceEvidence, JSON.stringify({
+      operators: Array.from({ length: 4 }, () => ({
+        operator_control: true,
+        infrastructure_independence: true,
+        key_custody: true,
+        process_independence: true
+      }))
+    }));
+
+    const report = await launchVerification({
+      EVECHAIN_BETA_RPC_URLS: "https://rpc-a.evechain.org,https://rpc-b.evechain.org",
+      EVECHAIN_BETA_SIGNER_EVIDENCE_FILE: signerEvidence,
+      EVECHAIN_BETA_INDEPENDENCE_EVIDENCE_FILE: independenceEvidence,
+      EVECHAIN_BETA_ACTIVATION_AUTHORIZED: "true",
+      EVECHAIN_BETA_ACTIVATION_CONFIRMED: "true"
+    }, {
+      fetchImpl: healthyFetch(),
+      lookupImpl: publicLookup
+    });
+
+    assert.equal(report.signers_operational, false);
+    assert.equal(report.independent_operation_verified, false);
+    assert.equal(report.activation_authorized, false);
+    assert.equal(report.activation_confirmed, false);
+    assert.equal(report.network_status, "NOT ACTIVE");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
