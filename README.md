@@ -33,9 +33,21 @@ independent operator custody and infrastructure are evidenced.
 closed. It does not mark a condition complete merely because configuration
 exists. The current repository status is `NOT ACTIVE`.
 
-The launch verifier requires actual RPC endpoints for infrastructure,
-synchronization, runtime drain policy and consensus checks. It additionally
-requires external signer and independence evidence files.
+The launch verifier requires a quorum-signed manifest with independently
+pinned sequence/hash, public RPC DNS, authenticated signer peers, and Core API
+evidence including verifiable quorum-certificate signatures and committed
+state. Operator independence requires signed attestations bound to observed
+public P2P addresses. Four hand-written booleans or a local process-start test
+cannot establish launch readiness.
+
+Activation additionally requires a four-signer authorization bound to the
+verified manifest and a confirmation signed by a separately pinned external
+verifier. No activation booleans are accepted as evidence.
+
+The current deployment templates build through the official Core
+`Dockerfile.node` from the exact pinned Core Git commit; they do not pull an
+unverified `latest` image. No production image digest is published or
+available in this checkout, and no production deployment has been made.
 
 ## Core adoption
 

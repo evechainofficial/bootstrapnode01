@@ -1,311 +1,162 @@
-# Evechain Core adoption handoff
+# Evechain Beta launch readiness handoff
 
-## Purpose
+## Status
 
-This package prepares the implementation in
-`roqqu975/bootstrapnode01` for review and eventual adoption into
-`Evechain/core`. It does not claim that this working repository is owned by,
-maintained by, or automatically synchronized with Evechain.
+**Beta is NOT ACTIVE and is not READY FOR ACTIVATION.** This repository now
+checks actual Core API schemas and signed consensus evidence, and fails closed
+when production evidence is absent. No production RPC URLs, bootstrap peer
+addresses, signer exports, or activation evidence were configured here, so no
+live network operation was assessed.
 
-The working repository contains deployment and verification integration.
-The official Core repository remains the compatibility reference and the
-preferred location for Rust runtime functionality.
+## Authoritative Core source
 
-## Current status
+- Repository: `https://github.com/Evechain/core`
+- Inspected `main` commit: `9f61d2e5f9640f207b71b607a4d6e53dd8ccb277`
+- Exact source checkout is verified by `scripts/verify-core-source.sh`.
+- The release node binary built from that commit.
+- `evechain-node verify-genesis --genesis-file networks/beta/genesis.json`
+  passed and reported the canonical BETA identity, commitment, four signers,
+  signer-set hash, and 6667-bps quorum.
+- Core exposes health/readiness, network identity/status, consensus status,
+  consensus certificates, and Explorer data through the APIs documented in
+  `crates/evechain-api/src/server.rs` and implemented by `crates/evechain-node`.
+- Core does not provide an `audit-beta-operators` CLI subcommand. The fork's
+  `npm run verify-beta` performs the registry/signature audit instead.
 
-- Canonical Beta genesis and signer registry are preserved.
-- The canonical genesis commitment is
-  `9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2`.
-- Four existing signer identities and public keys are validated.
-- The canonical drain policy is validated and verified through the accessible
-  Core runtime.
-- Manifest verification, operator auditing, launch status, and deployment
-  templates are implemented.
-- No public infrastructure has been provisioned by this work.
-- No production manifest has been published.
-- No independent operator control or custody has been evidenced.
-- Beta remains `NOT ACTIVE`.
+## Canonical network preservation
 
-## Architecture mapping
-
-### Working repository
-
-| File | Purpose | Adoption location |
-| --- | --- | --- |
-| `lib/beta-manifest.mjs` | Node-side manifest verification | Evechain Node console/runtime, not Core |
-| `scripts/verify-beta.mjs` | Deployment-side canonical genesis and registry audit | Deployment tooling; keep separate from Core |
-| `scripts/launch-verification.mjs` | Fail-closed external launch status report | Deployment tooling |
-| `scripts/verify-canonical-beta-signers.sh` | Private-key availability, manifest signing, signer startup and invalid-signature checks | Operator or CI-only tooling; never commit secrets |
-| `scripts/verify-canonical-drain-policy.sh` | Invokes the accessible Core runtime with canonical values | Adoption test harness |
-| `scripts/verify-core-runtime.sh` | Runs official Core runtime, consensus, storage, node and API tests | Maintainer CI/test command |
-| `deploy/*` | One-host signer, seed, RPC and manifest overlays | Deployment repository or official deployment docs |
-| `networks/beta/*` | Canonical genesis, operator registry, verification and audit artifacts | Core network artifacts, if maintainers confirm they are not already present |
-
-### Accessible official Core architecture
-
-The accessible local Core checkout currently contains:
-
-- `crates/evechain-types/src/network_manifest.rs`
-- `crates/evechain-node/src/operator_audit.rs`
-- `crates/evechain-node/src/genesis_assembly.rs`
-- `crates/evechain-node/src/main.rs`
-- `crates/evechain-types/src/token.rs`
-- `crates/evechain-core/src/token.rs`
-- `crates/evechain-consensus/src/quorum.rs`
-- `crates/evechain-consensus/src/membership.rs`
-- `crates/evechain-consensus/src/support.rs`
-- `crates/evechain-consensus/src/certificate.rs`
-- `crates/evechain-storage/src/database.rs`
-- `crates/evechain-storage/src/recovery.rs`
-- `crates/evechain-node/src/lifecycle.rs`
-- `crates/evechain-api/src/routes/network.rs`
-- `crates/evechain-api/src/routes/explorer.rs`
-- `deploy/docker-compose.beta-signer.yml`
-- `deploy/docker-compose.beta-seed.yml`
-- `deploy/docker-compose.beta-rpc.yml`
-- `deploy/docker-compose.beta-manifest-signer.yml`
-- `deploy/docker-compose.beta-manifest-seed.yml`
-- `deploy/docker-compose.beta-manifest-rpc.yml`
-
-The accessible local Core checkout also contains commits:
-
-- `de77884eeff943233ba5d37793cf51700bc216b3`
-- `da41d521f3223ce3fbc476cefacf48abdde12506`
-
-Maintainers must verify whether those commits are in the official repository
-before adopting or cherry-picking anything.
-
-## Required Core integration changes
-
-No source change in this working repository should be copied blindly into
-Core. The Core Rust implementation already provides the canonical runtime
-components.
-
-Before adoption:
-
-1. Compare the accessible Core checkout with the official `Evechain/core`
-   `main`.
-2. Confirm the manifest, registry audit, genesis assembly and runtime trust
-   changes are present in official Core.
-3. If they are absent, review the exact Rust files listed above rather than
-   copying the JavaScript verifier into Core.
-4. Adopt `lib/beta-manifest.mjs` only into the Evechain Node console/runtime
-   where a JavaScript verifier is required.
-5. Keep operator metadata and launch orchestration deployment-specific.
-
-## Genesis and signer compatibility
-
-The canonical genesis must remain:
+The fork's `genesis.json`, `genesis.operators.json`, and
+`genesis-verification.json` are byte-for-byte identical to the artifacts at
+the inspected Core commit. The fork does not contain `genesis-ceremony.json`;
+Core's published ceremony artifact remains untouched. No genesis, operator
+record, signer identity, signature, key, or signer-set commitment was
+generated or modified.
 
 - Profile: `BETA`
 - Network ID: `evechain-beta-1`
 - Protocol: `vector-network/2.0.0`
 - Genesis commitment:
   `9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2`
-- Signer epoch: 1
-- Quorum threshold: 6667 bps
-- Signer set hash:
+- Signer epoch: `1`; quorum: `6667` bps
+- Signer-set hash:
   `722d0a22240af5ef72be78933bb2f301543cd1729b1b0e0664f8d08b9a7eb9a1`
-- Four signers, each weight 100
+- Four original signers, each weight `100`
+- Drain policy: `0`, `10`, `20`, `30` bps
 
-Do not regenerate genesis or replace signer identities. The operator registry
-must match the genesis signer IDs, node IDs, signer public keys, weights,
-node public keys, peer IDs and operator signatures.
+The locally tracked signer audit is a public-metadata/genesis audit only. It
+does not attest that any operator controls a running signer or independent
+infrastructure.
 
-## Runtime drain policy
+## Evidence and launch verification
 
-Canonical values:
+`scripts/launch-verification.mjs` now follows Core's actual response shapes:
 
-| Scope | BPS |
-| --- | --- |
-| Same wallet | 0 |
-| Different wallets, same region | 10 |
-| Different regions, same space | 20 |
-| Different spaces | 30 |
+- `/healthz`, `/readyz`, `/v1/network/info`, `/v1/network/status`,
+  `/v1/consensus/status`, `/v1/consensus/certificates`, and
+  `/v1/explorer/network`.
+- Network identity, status, connected peers, signer membership, endpoint
+  identity, advertised bootstrap peers, and drain policy are checked against
+  canonical data and the pinned quorum-signed manifest.
+- Core-format Ed25519 supports, the 6667-bps quorum, proposal/height binding,
+  consensus-parameter hash, and canonical BLAKE3 certificate ID are verified.
+- Signer evidence must come from authenticated connected peer records and
+  recent committed certificates. Recent, individually verified Core
+  certificates must collectively show valid signed support from all four
+  canonical signers; an individual weighted quorum certificate may contain
+  three valid signer supports. A process-start test or a JSON boolean does
+  not count.
+- Independence files require signatures from each registered operator node
+  identity, distinct host/fault-domain/provider-account/public P2P host claims,
+  and infrastructure-provider signatures against separately pinned provider
+  keys. Those addresses must also be observed on connected peers.
+- Activation authorization requires four signatures from the canonical
+  signer keys, bound to the exact verified manifest hash, sequence, and
+  predecessor. External confirmation is accepted only with a signature from
+  the separately pinned trusted verifier public key, bound to the live
+  committed height and latest verified certificate.
+- Manually set activation booleans are ignored. No activation authorization,
+  external confirmation, or trusted verifier key is configured in this
+  repository.
 
-Core runtime integration points:
+The local run reported `NOT ACTIVE`. It found no pinned production manifest,
+live RPCs, connected signer peers, verified certificates, or signed operator
+infrastructure attestations. No activation authorization or external
+verification was supplied.
 
-- `evechain-types/src/token.rs`: `DrainPolicy::rate_for_scope`,
-  `DrainPolicy::compute_drain`, fail-closed unconfigured handling.
-- `evechain-core/src/token.rs`: `compute_scope_drain` derives the transfer
-  scope and applies the runtime policy.
-- `evechain-core/src/state.rs`: stores the genesis drain policy.
-- `evechain-node/src/config.rs`: rejects configuration conflicts with genesis.
+`scripts/verify-canonical-beta-signers.sh`, when run by an authorized operator
+with all four original private exports, creates a temporary test-only
+manifest. Its fabricated test endpoints are confined to that temporary
+startup test and are never exported as launch evidence. Its only success
+output describes local process startup and shutdown. It was not run here:
+the four private-key archives and passphrase files are unavailable.
 
-The working repository's `verify-canonical-drain-policy.sh` invokes the
-accessible Core runtime and verifies the exact canonical values. It does not
-prove that a public network is active.
+## Deployment source and image
 
-## Manifest and signature verification
+No immutable digest for a published Core node image could be verified in this
+session: the package metadata API requires `read:packages`, and an anonymous
+GHCR manifest request returned HTTP 401. The official Core source does include
+`deploy/Dockerfile.node`, and a release build from the exact inspected commit
+succeeded. The Compose templates therefore build that pinned source checkout
+and use a commit-labelled local image rather than an unverified `latest` tag.
+No production container image was built or deployed; no image digest is
+available to report.
 
-Core's canonical Rust verifier is
-`crates/evechain-types/src/network_manifest.rs`.
+The deployment templates now explicitly enable P2P, require at least two
+bootstrap peers, use persistent volumes, mount host-held key material
+read-only, bind node APIs to host loopback, and configure each RPC API through
+its own HTTPS reverse proxy. The templates are one node per host, not a
+four-signer single-host topology. Compose CLI validation could not be run in
+this environment because Docker Compose was not installed; YAML syntax was
+parsed successfully. No infrastructure was provisioned.
 
-The verifier must enforce:
+## Operator actions still required
 
-- Manifest version 2.
-- Canonical profile, network ID, genesis commitment, protocol version,
-  signer epoch and signer-set hash.
-- Quorum threshold 6667.
-- Positive sequence.
-- Valid issued/expiry timestamps.
-- Sequence 1 predecessor `null`.
-- Later sequence with a pinned 64-character predecessor hash.
-- Two distinct safe public HTTPS RPC providers.
-- Two distinct bootstrap peer identities.
-- Exact manifest hash pin.
-- Ed25519 signatures against trusted signer public keys.
-- 6667-bps weighted quorum.
-- Duplicate signer rejection.
+1. Each of the four existing signer operators must securely locate their
+   original signer/node identity exports and passphrases; do not recreate or
+   rotate keys. Keep each operator's material on their own host.
+2. Provide four independently operated, persistent signer hosts and approved
+   public P2P addresses. Provide at least two reachable bootstrap peers with
+   their real Core peer IDs.
+3. Provide at least two distinct, operator-approved public HTTPS RPC URLs on
+   independently operated hosts, plus public DNS, TLS, firewall access,
+   monitoring, and persistent storage.
+4. On each host, obtain the exact official Core commit above and run
+   `bash scripts/verify-core-source.sh "$EVECHAIN_CORE_DIR"` before building
+   or starting its role-specific Compose service.
+5. Only after all operators approve the actual endpoint/peer data, create
+   and sign a production NetworkManifest v2 using the existing four signer
+   keys. Independently pin its hash, sequence, and predecessor; verify it with
+   the Core Rust verifier. Never use the temporary test manifest for this.
+6. Supply signed operator infrastructure attestations and independently
+   verifiable evidence of the actual hosts/fault domains and key custody.
+7. Verify all four signer identities and live peer connections, synchronized
+   nonzero RPC heights, canonical signer weights, latest quorum certificates,
+   committed proposals, and runtime drain policy from live Core endpoints.
+8. Configure trusted activation authorization and an external verifier; then
+   obtain the required explicit activation approval and independently confirm
+   the resulting network status.
 
-The working repository's JavaScript verifier mirrors this behavior for Node
-console integration. It must not replace the Rust verifier in Core.
+Do not treat this Codespace, GitHub Actions, a local Docker network, a running
+process, health checks, or passing tests as production infrastructure or
+network activation.
 
-## Tests and CI
+## Validation record
 
-Working repository:
-
-```sh
-npm ci
-npm test
-npm run verify-beta
-npm run launch-check -- --require-not-active
-```
-
-Accessible Core runtime:
-
-```sh
-EVECHAIN_CORE_DIR=/path/to/core npm run verify-canonical-drain
-EVECHAIN_CORE_DIR=/path/to/core npm run verify-core-runtime
-EVECHAIN_CORE_DIR=/path/to/core npm run verify-signers
-```
-
-`verify-signers` requires the four private key archives and passphrases to be
-present in the working repository's excluded local export directories.
-It creates a test-only manifest and does not publish it.
-
-The GitHub Actions workflow must run:
-
-- `npm ci`
-- `npm test`
-- canonical genesis and registry audit
-- exact signer audit comparison
-- manifest verification when a tracked manifest is present
-- fail-closed launch status with `--require-not-active`
-- secret-file tracking checks
-
-## Deployment
-
-Use `deploy/beta-signer-compose.yml`, `beta-seed-compose.yml`,
-`beta-rpc-compose.yml`, and the manifest overlays. The templates require:
-
-- A verified Evechain Core node image digest.
-- A canonical genesis file.
-- A unique node identity per host.
-- A unique signer key and passphrase per signer host.
-- Persistent storage volumes.
-- Public DNS and P2P addresses.
-- Public TLS for RPC.
-- Restart policies and monitoring.
-- Independent operator authorization.
-
-Do not create paid resources or financial commitments without explicit
-authorization. Codespaces and GitHub Actions are test environments and do not
-provide permanent independent infrastructure.
-
-## Environment variables
-
-Core runtime:
-
-- `EVECHAIN_ID=evechain-beta-1`
-- `EVECHAIN_PROFILE=BETA`
-- `EVECHAIN_NAME=Evechain Beta`
-- `EVECHAIN_PROTOCOL_VERSION=vector-network/2.0.0`
-- `EVECHAIN_WEB4_ENABLED=true`
-- `EVECHAIN_GENESIS_FILE`
-- `EVECHAIN_NETWORK_MANIFEST_FILE`
-- `EVECHAIN_NODE_IDENTITY`
-- `EVECHAIN_SIGNER_KEY_PATH`
-- `EVECHAIN_KEY_PASSPHRASE_FILE`
-- `EVECHAIN_STORAGE_PATH`
-- `EVECHAIN_QUORUM_THRESHOLD_BPS=6667`
-- `EVECHAIN_ENABLE_SIGNER`
-- `EVECHAIN_ENABLE_P2P`
-- `EVECHAIN_ENABLE_PUBLIC_API`
-
-Launch verification:
-
-- `EVECHAIN_BETA_RPC_URLS`
-- `EVECHAIN_BETA_MANIFEST_FILE`
-- `EVECHAIN_BETA_MANIFEST_HASH`
-- `EVECHAIN_BETA_MANIFEST_SEQUENCE`
-- `EVECHAIN_BETA_MANIFEST_PREVIOUS_HASH`
-- `EVECHAIN_BETA_SIGNER_EVIDENCE_FILE`
-- `EVECHAIN_BETA_INDEPENDENCE_EVIDENCE_FILE`
-- `EVECHAIN_BETA_ACTIVATION_AUTHORIZED`
-- `EVECHAIN_BETA_ACTIVATION_CONFIRMED`
-- `EVECHAIN_SIGNER_EVIDENCE_OUTPUT`
-
-The launch verifier fails closed. Configuration alone does not set a condition
-to true.
-
-## Security
-
-- Never commit private key archives or passphrases.
-- Keep private key and passphrase files on the corresponding operator host.
-- Use strict permissions and encrypted key envelopes.
-- Do not print private key material or passphrases.
-- Do not place multiple consensus signers under one operator/fault domain.
-- Do not fabricate operator attestations or production endpoints.
-- Use independent manifest hash, sequence and predecessor pins.
-- Require public HTTPS endpoints and reject private, loopback and placeholder
-  addresses.
-- Require TLS for public RPC.
-- Keep signer API ports private unless explicitly approved.
-
-## Migration and rollback
-
-- Never generate a new genesis.
-- Never replace signer identities or keys.
-- Never change canonical network ID or commitment.
-- Use monotonic manifest sequence numbers.
-- Sequence 1 requires no predecessor.
-- Later sequences require the exact verified predecessor manifest hash.
-- If a manifest is invalid, do not replace a previously verified manifest.
-- A successor manifest must be signed with the trusted signer quorum and
-  independently pinned before publication.
-- Rollback is only permitted to a previously verified manifest with a valid
-  sequence and predecessor chain.
-
-## Outstanding maintainer decisions
-
-The following cannot be completed without authorized human action:
-
-- Independent operator control and key custody.
-- Independent infrastructure and process isolation.
-- Public persistent compute.
-- Public DNS names and TLS certificates.
-- Public RPC endpoint addresses.
-- Public bootstrap peer addresses.
-- Production manifest signing by all four operators.
-- Independent manifest hash, sequence and predecessor approval.
-- Activation authorization.
-- Official Core adoption and release tagging.
-
-## Exact integration instructions
-
-1. Confirm official Core `main` and the local commit set.
-2. Review the Rust manifest verifier and operator audit in Core.
-3. Add the JavaScript verifier to the Evechain Node console only if needed.
-4. Keep deployment launch verification and signer evidence outside Core.
-5. Re-run all working repository tests and official Core tests.
-6. Validate the canonical genesis, signer registry and drain policy.
-7. Create a production manifest only from operator-approved endpoint data.
-8. Obtain genuine signatures from the four existing signer keys.
-9. Independently pin manifest hash, sequence and predecessor.
-10. Provision independent infrastructure and persistent storage.
-11. Verify public RPC, bootstrap, synchronization and consensus.
-12. Obtain activation authorization.
-13. Execute the activation procedure and verify externally.
-
-Until steps 7-13 are complete, the network status is `NOT ACTIVE`.
+- `npm ci`: passed; zero reported vulnerabilities.
+- `npm test`: passed after the evidence changes.
+- `npm run verify-beta`: passed for canonical genesis/operator registry only.
+- `npm run launch-check -- --require-not-active`: passed; status was `NOT ACTIVE`.
+- Core `verify-genesis`: passed with the canonical commitment and signer set.
+- `verify-canonical-drain-policy.sh` against the pinned Core checkout: passed.
+- Core release build: passed.
+- Core Rust tests for `evechain-core` drain policy, `evechain-consensus`,
+  `evechain-storage`, `evechain-node`, `evechain-api`, and
+  `evechain-types`: passed.
+- Official Core node release build: passed.
+- Docker Compose configuration validation for all three node roles and their
+  manifest overlays: passed with a SHA-256-verified Docker Compose binary.
+- Signer startup test: not run because the four existing private exports are
+  unavailable.
+- Public RPCs, bootstrap peers, live peer connectivity, quorum certificates,
+  production manifest, operator independence, and activation: not available
+  or not verified.

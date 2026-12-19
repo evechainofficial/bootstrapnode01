@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-CORE_DIR="${EVECHAIN_CORE_DIR:-/workspaces/core}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CORE_DIR="${EVECHAIN_CORE_DIR:-}"
 CARGO_BIN="${CARGO_BIN:-}"
 if [[ -z "$CARGO_BIN" ]]; then
   CARGO_BIN="$(command -v cargo || true)"
@@ -17,6 +18,7 @@ if [[ ! -f "$CORE_DIR/Cargo.toml" ]]; then
   echo "EVECHAIN_CORE_DIR must point to an accessible Evechain Core checkout" >&2
   exit 1
 fi
+bash "$ROOT/scripts/verify-core-source.sh" "$CORE_DIR"
 
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT

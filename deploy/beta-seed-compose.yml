@@ -2,7 +2,14 @@
 # Do not place multiple consensus signers under one operator/fault domain.
 services:
   seed:
-    image: ${EVECHAIN_NODE_IMAGE:?set a verified Evechain Core node image}
+    image: evechain-node:core-9f61d2e5f9640f207b71b607a4d6e53dd8ccb277
+    pull_policy: build
+    build:
+      context: https://github.com/Evechain/core.git#9f61d2e5f9640f207b71b607a4d6e53dd8ccb277
+      dockerfile: deploy/Dockerfile.node
+      args:
+        EVECHAIN_RUNTIME_UID: ${EVECHAIN_RUNTIME_UID:-10001}
+        EVECHAIN_RUNTIME_GID: ${EVECHAIN_RUNTIME_GID:-10001}
     container_name: evechain-beta-seed
     restart: unless-stopped
     init: true
@@ -23,15 +30,16 @@ services:
       EVECHAIN_NODE_KIND: BOOTSTRAP_SEED
       EVECHAIN_ENABLE_SIGNER: "false"
       EVECHAIN_ENABLE_PUBLIC_API: "true"
+      EVECHAIN_ENABLE_P2P: "true"
       EVECHAIN_API_LISTEN_ADDR: 0.0.0.0:8080
       EVECHAIN_P2P_LISTEN_ADDRS: /ip4/0.0.0.0/tcp/9000
       EVECHAIN_ADVERTISED_ADDRS: ${EVECHAIN_ADVERTISED_ADDRS:?set this host's public P2P multiaddress}
-      EVECHAIN_BOOTSTRAP_PEERS: ${EVECHAIN_BOOTSTRAP_PEERS:?set at least one other approved seed multiaddress}
+      EVECHAIN_BOOTSTRAP_PEERS: ${EVECHAIN_BOOTSTRAP_PEERS:?set at least two approved seed multiaddresses}
       EVECHAIN_ALLOW_LOCAL_P2P: "false"
       EVECHAIN_STORAGE_PATH: /var/lib/evechain
       EVECHAIN_NODE_IDENTITY: /run/evechain/node-identity.json
       EVECHAIN_KEY_PASSPHRASE_FILE: /run/evechain/key-passphrase
-      EVECHAIN_PUBLIC_API: http://127.0.0.1:8080
+      EVECHAIN_PUBLIC_API: ${EVECHAIN_PUBLIC_API:?set this host's operator-approved HTTPS API URL}
       EVECHAIN_QUORUM_THRESHOLD_BPS: ${EVECHAIN_QUORUM_THRESHOLD_BPS:-6667}
     ports:
       - "127.0.0.1:${EVECHAIN_API_HOST_PORT:-8080}:8080"
